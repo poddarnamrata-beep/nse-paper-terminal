@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width">
+<title>NSE Paper Terminal: slow strategy</title>
+<link rel="stylesheet" href="style.css"><script src="common.js"></script>
+<main><header><h1>NSE Paper Terminal</h1><nav><a href="./" aria-current="page">Slow</a><a href="fast">Fast (5-minute)</a></nav><span class="badge">Paper money only</span><span id="note" class="mut" role="status"></span><span id="err"></span></header>
+<p style="max-width:75ch;margin:0 0 14px">Buys a Nifty 100 stock when it closes above its 20-day high on twice its usual volume. Sells when it closes below its 10-day low. Up to five stocks, no borrowing, delivery charges included.</p>
+<div class="two"><section id="acc"><h2>Slow paper account</h2><p class="mut">Loading daily prices…</p></section><section><h2>Orders for the next open</h2><div class="scroll" id="ord"></div></section></div>
+<section style="margin-bottom:14px"><h2>Holdings</h2><div class="scroll" id="pos"></div></section>
+<section style="margin-bottom:14px"><h2>Closed trades</h2><div class="scroll" id="tr"></div></section>
+<h1 style="margin:26px 0 4px">What this strategy did in the past</h1><p class="mut" style="margin:0 0 12px;max-width:80ch">The test only includes companies that are in the Nifty 100 today, so past winners are over-represented. That inflates both the strategy and "the same 100 stocks". The Nifty 50 fund does not have this problem.</p>
+<section id="bt" style="margin-bottom:14px"><p class="mut">Run python3 swing_backtest.py to fill this in.</p></section>
+<div class="two"><section><h2>Return a year, by period</h2><div class="scroll" id="per"></div></section><section><h2>Is it skill or luck?</h2><p class="mut" style="margin:0 0 6px">Yearly return of each rule against 200 runs that bought random stocks on the same dates. A real edge should beat at least 190.</p><div class="scroll" id="luck"></div></section></div>
+<section><h2>Other settings</h2><div class="scroll" id="var"></div></section><p class="mut" style="margin:18px 0 0">An experiment with pretend money, using free price data that can be late or wrong. Not investment advice.</p></main>
+<script>
+LABELS={slow:"Slow strategy",stocks:"Holding the same 100 stocks, no costs",index:"Holding a Nifty 50 fund"};
+const dt=t=>when(t,{day:"numeric",month:"short",year:"numeric"}),pc=v=>col(v,v+"%");
+async function tick(){try{const a=await(await fetch("slow-state",{cache:"no-store"})).json();$("note").textContent=a.note+updated(a);$("err").textContent=a.error||"";if(a.equity==null)return;
+const r=Math.round((a.equity/a.start-1)*1e4)/100,stat=x=>`<div><span class="mut">${x[0]}</span><b>${x[1]}</b></div>`;
+$("acc").innerHTML=`<h2>Slow paper account</h2><div class="big">${rs(a.equity)}</div><div>${pc(r)} <span class="mut">since ${dt(a.started)}</span></div><div class="stats">${[["Same money in a Nifty 50 fund",a.fund==null?"–":rs(a.fund)],["Cash",rs(a.cash)],["Closed trades",a.trades],["Won",a.wins],["Costs paid",rs(a.costs)],["Max drawdown",a.drawdown+"%"]].map(stat).join("")}</div><p class="mut" style="margin:10px 0 0">Prices up to ${a.last_day?dt(a.last_day):"–"}. Updates once a day, after the market closes. Nothing moves here during the day.</p>`;
+$("ord").innerHTML=table([["Order"],["Stock"],["Shares","n"],["Last close","n"]],[...a.positions.filter(p=>p.selling).map(p=>["Sell",esc(p.symbol),p.qty,rs(p.last,2)]),...a.buys.map(b=>["Buy",esc(b.symbol),b.qty||"Too expensive",rs(b.last,2)])],"Nothing to do. Quiet days are normal: it makes about 40 trades a year.");
+$("pos").innerHTML=table([["Stock"],["Bought"],["Shares","n"],["Paid","n"],["Now","n"],["P&L","n"]],a.positions.map(p=>[esc(p.symbol),dt(p.day),p.qty,rs(p.entry,2),rs(p.last,2),money(p.pnl)]),"No holdings yet.");
+$("tr").innerHTML=table([["Sold"],["Stock"],["Bought"],["Shares","n"],["Paid","n"],["Got","n"],["Costs","n"],["Net P&L","n"]],a.closed.map(t=>[dt(t.closed),esc(t.symbol),dt(t.opened),t.qty,rs(t.entry,2),rs(t.exit,2),rs(t.costs,2),money(t.net)]),"No closed trades yet.")}catch(e){$("err").textContent="Could not load the latest figures."}}
+fetch("slow-backtest").then(r=>{if(r.ok)return r.json()}).then(d=>{if(!d)return;chart($("bt"),d.runs.map(r=>({...r,title:"₹25,000 over 16 years, before income tax",span:d.span})),100000);
+$("bt").insertAdjacentHTML("beforeend",`<div class="scroll">`+table([["Approach"],["End value","n"],["Return a year","n"],["Worst fall","n"]],d.runs.map(r=>[LABELS[r.name],rs(r.final),pc(r.cagr),r.dd+"%"]),"")+`</div><p class="mut" style="margin:10px 0 0">The strategy made ${d.detail.trades} trades, won ${d.detail.win_rate}%, held for ${d.detail.median_hold} days on a typical trade and paid ${rs(d.detail.costs)} in costs. After capital gains tax at today's rates it ends at ${rs(d.taxed.final)}, against ${rs(d.fund_after_tax)} for the fund.</p>`);
+$("per").innerHTML=table([["Period"],["Slow","n"],["Same 100 stocks","n"],["Nifty 50 fund","n"]],d.periods.map(p=>[p.period,pc(p.slow),pc(p.stocks),pc(p.index)]),"");
+$("luck").innerHTML=table([["Rule"],["Rule","n"],["Random","n"],["Beat","n"]],d.chance.map(c=>[c.name,pc(c.ours),pc(c.median),`${c.beaten} of ${c.runs}`]),"");
+$("var").innerHTML=table([["Setting"],["Trades","n"],["Return a year","n"],["Worst fall","n"]],d.variants.map(v=>[v.name,v.trades,pc(v.cagr),v.dd+"%"]),"")});
+tick();setInterval(tick,every(30000));
+</script></html>

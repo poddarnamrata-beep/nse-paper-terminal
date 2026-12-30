@@ -1,0 +1,13 @@
+:root{color-scheme:light dark;--bg:#f6f6f6;--s:#fff;--ink:#191919;--ink2:#666;--grid:#e7e7e7;--viral:#257de0;--guarded:#f47230;--slow:#257de0;--index:#f47230;--stocks:#00b894;--up:#006c10;--down:#b92c2d}
+@media(prefers-color-scheme:dark){:root{--bg:#111;--s:#191919;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--viral:#338ced;--guarded:#e76624;--slow:#338ced;--index:#e76624;--stocks:#00a888;--up:#53c556;--down:#f07070}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
+main{max-width:1180px;margin:auto;padding:20px 16px 48px}h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 2px}
+header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;margin-bottom:16px}.badge{border:1px solid var(--ink2);border-radius:4px;padding:1px 7px;font-size:12px}
+.mut{color:var(--ink2);font-size:13px}.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;margin-bottom:14px}
+section{background:var(--s);border:1px solid var(--grid);border-radius:8px;padding:14px;min-width:0}
+.big{font-size:30px;font-weight:600;margin:6px 0 0}.stats{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:10px}.stats b{display:block;font-weight:600}
+.key{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.scroll{overflow:auto;max-height:320px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:12.5px}
+th{position:sticky;top:0;background:var(--s);text-align:left;color:var(--ink2);font-weight:500;font-size:12px}td,th{padding:5px 7px 5px 0;border-bottom:1px solid var(--grid)}.n{text-align:right}
+.up{color:var(--up)}.down{color:var(--down)}svg{width:100%;height:auto;display:block}svg text{fill:var(--ink2);font-size:11px}#err{color:var(--down)}.tip{min-height:20px}
+nav a{color:var(--ink2);margin-right:12px;padding:2px 0}nav a[aria-current]{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:2px solid var(--ink)}
