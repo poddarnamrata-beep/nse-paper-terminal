@@ -1,0 +1,51 @@
+name: Update website
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:            # UTC. NSE trades 03:45 to 10:00 UTC (09:15 to 15:30 IST).
+    - cron: "3-59/10 4-10 * * 1-5"
+    - cron: "30 11 * * 1-5"   # after the close, for the slow strategy
+permissions:
+  contents: write      # saves the paper accounts to the "state" branch
+  pages: write
+  id-token: write
+concurrency:
+  group: update
+  cancel-in-progress: false
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Restore paper accounts
+        run: |
+          code=0
+          git ls-remote --exit-code origin refs/heads/state || code=$?
+          if [ "$code" = 0 ]; then
+            git fetch --depth 1 origin refs/heads/state
+            git archive FETCH_HEAD | tar -x -C data
+          elif [ "$code" != 2 ]; then
+            exit "$code"   # a network problem must not reset the accounts
+          fi
+      - run: python3 publish.py
+      - name: Save paper accounts
+        run: |
+          mkdir "$RUNNER_TEMP/state"
+          for f in paper_state.pkl swing_start.json; do
+            if [ -f "data/$f" ]; then cp "data/$f" "$RUNNER_TEMP/state/"; fi
+          done
+          cd "$RUNNER_TEMP/state"
+          git init -q -b state
+          git add .
+          git -c user.name=bot -c user.email=bot@users.noreply.github.com commit -qm "Paper accounts"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" state
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v5
