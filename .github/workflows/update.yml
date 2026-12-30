@@ -38,7 +38,7 @@ jobs:
       - name: Save paper accounts
         run: |
           mkdir "$RUNNER_TEMP/state"
-          for f in paper_state.pkl swing_start.json; do
+          for f in paper_state.pkl swing_start.json replay.json; do
             if [ -f "data/$f" ]; then cp "data/$f" "$RUNNER_TEMP/state/"; fi
           done
           cd "$RUNNER_TEMP/state"
