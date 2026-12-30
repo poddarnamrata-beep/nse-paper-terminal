@@ -1,7 +1,8 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta name="viewport" content="width=device-width">
 <title>NSE Paper Terminal</title>
 <link rel="stylesheet" href="style.css"><script src="common.js"></script>
-<main><header><h1>NSE Paper Terminal</h1><nav><a href="./">Slow</a><a href="fast" aria-current="page">Fast (5-minute)</a></nav><span class="badge">Paper money only</span><span id="note" class="mut" role="status"></span><span id="err"></span></header>
+<main><header><h1>NSE Paper Terminal</h1><nav><a href="./">Slow</a><a href="fast" aria-current="page">Fast (5-minute)</a></nav><span class="badge">Paper money only</span><button id="play" hidden>Watch replay</button><span id="note" class="mut" role="status"></span><span id="err"></span></header>
+<div id="banner" role="status" hidden></div>
 <div class="two" id="acc"></div>
 <div class="two"><section><h2>Open positions</h2><div class="scroll" id="pos"></div></section><section><h2>Confirmed signals</h2><div class="scroll" id="sig"></div></section></div>
 <section style="margin-bottom:14px"><h2>Closed trades</h2><div class="scroll" id="tr"></div></section>
@@ -13,13 +14,24 @@ LABELS={viral:"As in the post (5x, all-in)",guarded:"Guarded (no leverage, 0.5% 
 function progress(s){const a=s.accounts&&s.accounts[0];if(!a||!s.note.startsWith("Live"))return"";
 const end=Math.floor((a.last_ts+19800)%86400/60)+a.config.bar_min,n=Math.round((end-555)/a.config.bar_min),need=a.config.lookback;
 return n<need?`. Collecting the first 2 hours of prices: ${n} of ${need} candles. Trades are possible from about 11:20`:end>a.config.last_entry?". No new trades after 14:30 today":". Watching for breakouts"}
-async function tick(){try{const s=await(await fetch("state",{cache:"no-store"})).json();$("note").textContent=s.note+progress(s)+updated(s);$("err").textContent=s.error||"";const A=s.accounts;if(!A)return;
+function render(s){$("note").textContent=s.note+progress(s)+updated(s);$("err").textContent=s.error||"";const A=s.accounts;if(!A)return;
 $("acc").innerHTML=A.map(a=>`<section><h2>${LABEL[a.name]}</h2><div class="big">${rs(a.equity)}</div><div>${col(a.return_pct,a.return_pct+"%")} <span class="mut">since start, today</span> ${money(a.day_pnl)}</div>
 <div class="stats">${[["Breakouts",a.breakouts],["Confirmed",a.confirmed],["Trades",a.trades],["Win rate",a.win_rate==null?"–":a.win_rate+"%"],["Costs paid",rs(a.costs)],["Max drawdown",a.max_drawdown_pct+"%"]].map(x=>`<div><span class="mut">${x[0]}</span><b>${x[1]}</b></div>`).join("")}</div><p class="mut" style="margin:10px 0 0">Last candle ${a.last_ts?tm(a.last_ts):"–"} IST</p></section>`).join("");
 const flat=k=>A.flatMap(a=>a[k].map(x=>({...x,a:a.name}))),short=n=>n=="viral"?"Post":"Guarded";
 $("pos").innerHTML=table([["Account"],["Stock"],["Side"],["Qty","n"],["Entry","n"],["Last","n"],["Stop","n"],["P&L","n"]],flat("positions").map(p=>[short(p.a),esc(p.symbol),p.side,p.qty,rs(p.entry,2),rs(p.last,2),rs(p.stop,2),money(p.pnl)]),"No open positions.");
 $("sig").innerHTML=table([["Time (IST)"],["Stock"],["Side"],["Price","n"],["Volume","n"]],A[0].signals.map(g=>[tm(g.ts),esc(g.symbol),g.side,rs(g.price,2),g.vol.toFixed(1)+"x"]),"No signals yet. The first can appear at 11:20, after two hours of trading.");
-$("tr").innerHTML=table([["Closed (IST)"],["Account"],["Stock"],["Side"],["Qty","n"],["Entry","n"],["Exit","n"],["Why"],["Costs","n"],["Net P&L","n"]],flat("recent").sort((x,y)=>y.closed-x.closed).map(t=>[tm(t.closed),short(t.a),esc(t.symbol),t.side,t.qty,rs(t.entry,2),rs(t.exit,2),t.reason,rs(t.costs,2),money(t.net)]),"No closed trades yet.")}catch(e){$("err").textContent="Could not load the latest figures."}}
+$("tr").innerHTML=table([["Closed (IST)"],["Account"],["Stock"],["Side"],["Qty","n"],["Entry","n"],["Exit","n"],["Why"],["Costs","n"],["Net P&L","n"]],flat("recent").sort((x,y)=>y.closed-x.closed).map(t=>[tm(t.closed),short(t.a),esc(t.symbol),t.side,t.qty,rs(t.entry,2),rs(t.exit,2),t.reason,rs(t.costs,2),money(t.net)]),"No closed trades yet.")}
+let playing=null;
+async function tick(){if(playing)return;try{const s=await(await fetch("state",{cache:"no-store"})).json();if(!playing)render(s)}catch(e){if(!playing)$("err").textContent="Could not load the latest figures."}}
+// The replay plays recorded candles through the same page. Live updates pause until it is closed.
+function frame(r,i){const f=r.frames[i];return{note:"",error:null,accounts:f.accounts.map((a,k)=>{const t=r.trades[k].slice(0,a.trades);return{...a,name:r.names[k],start:r.start,last_ts:f.ts,return_pct:Math.round((a.equity/r.start-1)*1e4)/100,max_drawdown_pct:a.dd,
+win_rate:t.length?Math.round(1000*t.filter(x=>x.net>0).length/t.length)/10:null,costs:t.reduce((n,x)=>n+x.costs,0),recent:t.slice(-30).reverse(),signals:r.signals.slice(0,f.signals).slice(-15).reverse()}})}}
+function stop(){clearInterval(playing&&playing.timer);playing=null;$("banner").hidden=true;$("play").textContent="Watch replay";tick()}
+async function play(){if(playing)return stop();const me=playing={};$("play").textContent="Back to live";$("banner").hidden=false;$("banner").textContent="Loading the replay…";
+try{const r=await(await fetch("recording")).json();if(playing!==me)return;const day=t=>when(t,{day:"numeric",month:"short"}),n=r.frames.length,span=`${day(r.frames[0].ts)} to ${day(r.frames[n-1].ts)}`;let i=0;
+const show=()=>{render(frame(r,i));$("banner").textContent=i<n-1?`REPLAY, not live: ${tm(r.frames[i].ts)}. Playing ${span} in about a minute.`:`REPLAY finished: ${span}, starting from ${rs(r.start)}. Tap "Back to live" to return.`;if(++i>=n)clearInterval(me.timer)};
+me.timer=setInterval(show,150);show()}catch(e){if(playing===me){stop();$("err").textContent="The replay could not be loaded."}}}
+$("play").onclick=play;fetch("recording",{method:"HEAD"}).then(r=>{$("play").hidden=!r.ok}).catch(()=>{});
 fetch("backtest").then(r=>{if(r.ok)return r.json()}).then(d=>{if(!d)return;$("bt").innerHTML="";const names=[...new Set(d.map(r=>r.data))];$("bt").innerHTML=names.map(()=>"<section></section>").join("");names.forEach((n,i)=>chart($("bt").children[i],d.filter(r=>r.data==n)));
 $("btt").innerHTML=table([["Candles"],["Account"],["End value","n"],["Return","n"],["Trades","n"],["Win rate","n"],["P&L before costs","n"],["Costs","n"],["Max drawdown","n"]],d.map(r=>[r.data,LABEL[r.config.name],rs(r.equity),col(r.return_pct,r.return_pct+"%"),r.trades,r.win_rate+"%",col(r.raw_pnl,rs(r.raw_pnl)),rs(r.costs),r.max_drawdown_pct+"%"]),"")});
 tick();setInterval(tick,every(3000));

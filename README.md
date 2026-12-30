@@ -47,6 +47,8 @@ branch to restart from Rs 25,000. The website's accounts are separate from any c
   misses would show up as a false crash, so check any sudden 20%+ fall.
 
 ## Fast rules
+- **Watch replay** on the page plays the last five finished trading days in about a minute, each
+  account starting from Rs 25,000. It is rebuilt once a day (`replay.py`).
 - Buy when a 5-minute candle closes above the previous 2 hours' high; short below the low.
 - Volume must be over 2x the 2-hour average. If several qualify, the highest ratio wins.
 - Enter at the next candle's open. The window restarts each day, so signals start at 11:20.

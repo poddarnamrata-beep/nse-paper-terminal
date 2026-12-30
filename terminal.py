@@ -14,6 +14,7 @@ from pathlib import Path
 from backtest import CAPITAL
 from engine import GUARDED, VIRAL, Engine, ist_day
 from market import DATA, load
+from replay import refresh as refresh_replay
 from swing_live import account
 
 PORT = int(os.environ.get("PORT", 8791))
@@ -21,7 +22,8 @@ STATE = DATA / "paper_state.pkl"
 HERE = Path(__file__).parent
 PAGES = {"/": ("slow.html", "text/html"), "/fast": ("dashboard.html", "text/html"),
          "/style.css": ("style.css", "text/css"), "/common.js": ("common.js", "text/javascript")}
-FILES = {"/backtest": "backtest.json", "/slow-backtest": "swing_backtest.json"}
+FILES = {"/backtest": "backtest.json", "/slow-backtest": "swing_backtest.json",
+         "/recording": "replay.json"}
 REPLAY = "--replay" in sys.argv
 snapshot, status = {}, {"note": "Loading candles…", "error": None}
 slow = {"note": "Loading daily prices…"}
@@ -104,6 +106,7 @@ def live_slow():
     """Refresh once an hour; a new daily candle appears after the close."""
     while True:
         slow_tick(load(5, "5d")[0])
+        refresh_replay()
         time.sleep(3600 if not slow.get("error") else 300)
 
 
@@ -130,7 +133,10 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
+    do_HEAD = do_GET
 
     def log_message(self, *a):
         pass

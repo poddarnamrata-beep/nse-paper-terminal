@@ -12,12 +12,14 @@ def main():
     engines = terminal.saved_engines()
     candles = terminal.tick(engines)
     terminal.slow_tick(candles)
+    terminal.refresh_replay()
     SITE.mkdir(exist_ok=True)
     for src, dst in (("slow.html", "index.html"), ("dashboard.html", "fast.html"),
                      ("style.css", "style.css"), ("common.js", "common.js")):
         shutil.copy(terminal.HERE / src, SITE / dst)
     for path, name in terminal.FILES.items():
-        shutil.copy(DATA / name, SITE / path[1:])
+        if (DATA / name).exists():
+            shutil.copy(DATA / name, SITE / path[1:])
     accounts = [{k: v for k, v in a.items() if k != "curve"}
                 for a in terminal.snapshot.get("accounts", [])]
     state = {**terminal.status, **({"accounts": accounts} if accounts else {})}
