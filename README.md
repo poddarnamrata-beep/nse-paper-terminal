@@ -30,8 +30,9 @@ own paper accounts, starting from Rs 25,000.
 
 ## Website (optional)
 `publish.py` updates the paper accounts once and writes a static site to `site/`. On GitHub,
-`.github/workflows/update.yml` runs it about every 10 minutes in market hours and publishes it with
-GitHub Pages (Settings > Pages > Source: GitHub Actions). GitHub often starts these runs late; missed
+`.github/workflows/update.yml` runs it every 10 minutes in market hours (each run starts the next;
+`next_run.py` sets the times) and publishes it with
+GitHub Pages (Settings > Pages > Source: GitHub Actions). Missed
 candles are caught up on the next run. The accounts are kept on the `state` branch: delete that
 branch to restart from Rs 25,000. The website's accounts are separate from any computer's.
 
